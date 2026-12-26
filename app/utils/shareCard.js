@@ -1,97 +1,129 @@
 import { PERSONAS } from '../../shared/roasts.js'
+import { gradeList, verdict, KKM } from '../../shared/grades.js'
 
-const MUTED = '#b9a8d6'
-const CHART = '#78ad1f'
-const font = (weight, size) => `${weight} ${size}px system-ui, sans-serif`
+const LEFT = 120
+const RIGHT = 960
 
-function wrapText (ctx, text, x, y, maxWidth, lineHeight) {
-  let line = ''
+function wrapLines (ctx, text, maxWidth) {
+  const lines = ['']
   for (const word of text.split(' ')) {
+    const line = lines[lines.length - 1]
     const next = line ? `${line} ${word}` : word
-    if (line && ctx.measureText(next).width > maxWidth) {
-      ctx.fillText(line, x, y)
-      y += lineHeight
-      line = word
-    } else {
-      line = next
-    }
+    if (line && ctx.measureText(next).width > maxWidth) lines.push(word)
+    else lines[lines.length - 1] = next
   }
-  ctx.fillText(line, x, y)
-  return y + lineHeight
+  return lines
 }
 
-function write (ctx, text, x, y, color, weight, size) {
-  ctx.fillStyle = color
-  ctx.font = font(weight, size)
-  ctx.fillText(text, x, y)
-}
+// Gambar rapor 9:16 untuk diunggah. Warna diambil dari token CSS yang sama dengan halaman.
+export async function drawShareCard (stats) {
+  await Promise.all(['400 40px Tinos', '700 40px Tinos', '400 40px Kalam', '700 40px Kalam']
+    .map(font => document.fonts.load(font).catch(() => {})))
 
-function drawMonths (ctx, months) {
-  const base = 1330
-  const max = Math.max(...months, 1)
-  const slot = 900 / 12
-  write(ctx, 'Kontribusi per bulan', 90, 1040, MUTED, 500, 40)
-  ctx.textAlign = 'center'
-  months.forEach((count, i) => {
-    const center = 90 + i * slot + slot / 2
-    const height = count ? Math.max(6, (count / max) * 200) : 0
-    if (height) {
-      const radius = Math.min(12, height)
-      ctx.fillStyle = CHART
-      ctx.beginPath()
-      // tanpa ctx.roundRect, yang belum ada di Safari lama
-      const left = center - 24
-      const top = base - height
-      ctx.moveTo(left, base)
-      ctx.arcTo(left, top, left + 48, top, radius)
-      ctx.arcTo(left + 48, top, left + 48, base, radius)
-      ctx.lineTo(left + 48, base)
-      ctx.fill()
-    }
-    if (count && i === months.indexOf(max)) write(ctx, String(count), center, base - height - 16, '#ffffff', 700, 36)
-    write(ctx, 'JFMAMJJASOND'[i], center, base + 46, MUTED, 500, 30)
-  })
-  ctx.textAlign = 'left'
-  ctx.fillStyle = '#ffffff33'
-  ctx.fillRect(90, base, 900, 2)
-}
-
-export function drawShareCard (stats) {
+  const css = getComputedStyle(document.documentElement)
+  const token = name => css.getPropertyValue(name).trim()
   const canvas = document.createElement('canvas')
   canvas.width = 1080
   canvas.height = 1920
   const ctx = canvas.getContext('2d')
-  const persona = PERSONAS[stats.persona]
 
-  ctx.fillStyle = '#12091f'
+  const write = (text, x, y, { color = '--tinta', size = 40, bold = false, hand = false, align = 'left', fit } = {}) => {
+    const font = () => `${bold ? 700 : 400} ${size}px ${hand ? 'Kalam' : 'Tinos'}`
+    ctx.font = font()
+    while (fit && size > 24 && ctx.measureText(text).width > fit) { size -= 2; ctx.font = font() }
+    ctx.fillStyle = token(color)
+    ctx.textAlign = align
+    ctx.fillText(text, x, y)
+    ctx.textAlign = 'left'
+  }
+  const rule = (y, color = '--garis', thickness = 2) => {
+    ctx.fillStyle = token(color)
+    ctx.fillRect(LEFT, y, RIGHT - LEFT, thickness)
+  }
+
+  ctx.fillStyle = token('--sampul')
   ctx.fillRect(0, 0, 1080, 1920)
-  write(ctx, `COMMIT DOSA ${stats.year}`, 90, 170, '#c6ff3d', 800, 56)
-  write(ctx, `@${stats.username}`, 90, 240, MUTED, 500, 44)
+  ctx.fillStyle = token('--kertas')
+  ctx.fillRect(60, 60, 960, 1800)
 
-  ctx.fillStyle = '#ffffff'
-  ctx.font = font(900, 104)
-  const y = wrapText(ctx, persona.name, 90, 460, 900, 116)
-  ctx.font = font(500, 46)
-  ctx.fillStyle = '#ff7ac6'
-  wrapText(ctx, persona.roast, 90, y + 10, 900, 66)
+  write('Commit Dosa', LEFT, 180, { size: 84, bold: true })
+  write(`Laporan hasil belajar GitHub, tahun ${stats.year}`, LEFT, 240, { size: 38, color: '--pensil' })
+  write('Nama', LEFT, 340, { size: 40 })
+  write(`@${stats.username}`, LEFT + 130, 340, { size: 52, hand: true, color: '--pulpen', fit: 700 })
+  rule(368, '--tinta', 3)
+  rule(376, '--tinta', 3)
 
-  drawMonths(ctx, stats.months)
+  write('Mata pelajaran', LEFT, 450, { size: 36, bold: true })
+  write('Nilai', RIGHT, 450, { size: 36, bold: true, align: 'right' })
+  rule(470, '--tinta')
 
-  const cells = [
-    ['Kontribusi', String(stats.total)],
-    ['Streak terpanjang', `${stats.streak} hari`],
-    ['Bahasa andalan', stats.languages[0]?.name || '-'],
-    ['Hari aktif', String(stats.activeDays)]
-  ]
-  cells.forEach(([label, value], i) => {
-    const x = 90 + (i % 2) * 480
-    const top = 1500 + Math.floor(i / 2) * 180
-    write(ctx, label, x, top, MUTED, 500, 40)
-    let size = 76
-    ctx.font = font(800, size)
-    while (size > 36 && ctx.measureText(value).width > 430) ctx.font = font(800, size -= 4)
-    ctx.fillStyle = '#ffffff'
-    ctx.fillText(value, x, top + 84)
+  const grades = gradeList(stats)
+  let y = 545
+  for (const { name, score } of grades) {
+    const red = score !== null && score < KKM
+    write(name, LEFT, y, { size: 44 })
+    write(String(score ?? '–'), RIGHT - 60, y + 4, { size: 66, hand: true, bold: true, align: 'center', color: red ? '--merah' : '--pulpen' })
+    if (red) {
+      ctx.strokeStyle = token('--merah')
+      ctx.lineWidth = 5
+      ctx.beginPath()
+      ctx.ellipse(RIGHT - 60, y - 20, 72, 46, -0.08, 0.2, Math.PI * 2 + 0.5)
+      ctx.stroke()
+    }
+    rule(y + 40)
+    y += 104
+  }
+  write('Muatan lokal', LEFT, y, { size: 44 })
+  write(stats.languages[0]?.name || '–', RIGHT, y, { size: 46, hand: true, color: '--pulpen', align: 'right', fit: 480 })
+  rule(y + 40)
+
+  const persona = PERSONAS[stats.persona]
+  write('Predikat', LEFT, 1070, { size: 40 })
+  write(persona.name, LEFT + 180, 1070, { size: 56, hand: true, bold: true, color: '--pulpen', fit: 660 })
+
+  write('Grafik keaktifan', LEFT, 1150, { size: 36, bold: true })
+  const base = 1340
+  const max = Math.max(...stats.months, 1)
+  const slot = (RIGHT - LEFT) / 12
+  stats.months.forEach((count, i) => {
+    const center = LEFT + i * slot + slot / 2
+    const height = count ? Math.max(4, (count / max) * 130) : 0
+    ctx.fillStyle = token('--pulpen')
+    ctx.fillRect(center - 22, base - height, 44, height)
+    if (count && i === stats.months.indexOf(max)) write(String(count), center, base - height - 12, { size: 34, hand: true, align: 'center' })
+    write('JFMAMJJASOND'[i], center, base + 38, { size: 28, color: '--pensil', align: 'center' })
   })
+  rule(base, '--tinta')
+
+  const result = verdict(grades)
+  write('Catatan wali kelas', LEFT, 1460, { size: 36, bold: true })
+  // maksimal tiga baris, supaya catatan selalu berhenti di atas stempel
+  let size = 42
+  let lines
+  do {
+    ctx.font = `400 ${size}px Kalam`
+    lines = wrapLines(ctx, `${persona.roast} ${result.note}`, RIGHT - LEFT)
+    size -= 2
+  } while (lines.length > 3 && size >= 30)
+  lines.forEach((line, i) => {
+    ctx.fillStyle = token('--merah')
+    ctx.fillText(line, LEFT, 1520 + i * 56)
+  })
+
+  const stamp = result.stamp.toUpperCase()
+  ctx.save()
+  // cukup rendah untuk tidak menimpa catatan, cukup tinggi untuk tetap di atas kertas
+  ctx.translate(RIGHT - 260, 1750)
+  ctx.rotate(-0.14)
+  ctx.font = '700 56px Tinos'
+  const width = ctx.measureText(stamp).width + 60
+  ctx.strokeStyle = token('--stempel')
+  ctx.lineWidth = 7
+  ctx.strokeRect(-width / 2, -48, width, 96)
+  ctx.lineWidth = 2
+  ctx.strokeRect(-width / 2 - 10, -58, width + 20, 116)
+  write(stamp, 0, 19, { size: 56, bold: true, color: '--stempel', align: 'center' })
+  ctx.restore()
+
   return canvas
 }

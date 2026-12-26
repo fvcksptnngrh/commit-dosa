@@ -1,6 +1,6 @@
 # Commit Dosa
 
-Rapor setahun GitHub dalam bentuk slide ala story, lengkap dengan roast. Dibuat dengan Nuxt.
+Rapor setahun GitHub ala rapor sekolah: nilai, catatan wali kelas, dan stempel naik atau tinggal kelas. Dibuat dengan Nuxt. Arah desainnya ada di `DESIGN.md`, rumus nilainya di `shared/grades.js`.
 
 ## Menjalankan
 
@@ -10,7 +10,7 @@ cp .env.example .env   # isi NUXT_GITHUB_TOKEN
 npm run dev
 ```
 
-Tanpa token, tombol **Lihat demo** tetap bisa dipakai.
+Tanpa token, tombol **Lihat contoh rapor** tetap bisa dipakai.
 
 **Token:** buat fine-grained personal access token dengan akses *Public repositories* (read-only) saja.
 Kalau GitHub menolak query-nya, pakai classic token dengan scope `read:user` saja.
@@ -35,4 +35,4 @@ npm test
 Di belakang proxy atau CDN, isi `NUXT_CLIENT_IP_HEADER` dengan header IP asli milik platformnya
 (`cf-connecting-ip` di Cloudflare, `x-real-ip` di Vercel). Tanpa itu semua pengunjung bisa terhitung
 sebagai satu IP. Jangan isi kalau server diakses langsung, karena header-nya bisa dipalsukan.
-- Roast masih dari template (`shared/roasts.js`), belum pakai AI.
+- Catatan wali kelas masih dari template (`shared/roasts.js`), belum pakai AI.

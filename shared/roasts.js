@@ -17,7 +17,7 @@ export function totalRoast (total) {
 
 export function languageRoast (language) {
   const roasts = {
-    JavaScript: 'JavaScript. Tempat di mana [] + {} dianggap wajar.',
+    JavaScript: 'JavaScript. Tempat di mana []\u00a0+\u00a0{} dianggap wajar.',
     TypeScript: 'TypeScript. Separuh waktunya ngoding, separuhnya membujuk compiler.',
     Python: 'Python. Satu spasi salah, satu malam hilang.',
     Java: 'Java. AbstractRoastFactoryBean sedang disiapkan.',

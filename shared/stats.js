@@ -1,4 +1,5 @@
-const MIN_SAMPLE = 10
+export const MIN_SAMPLE = 10
+
 const LAZY_WORDS = new Set([
   'fix', 'fixes', 'fixed', 'update', 'updates', 'updated', 'wip', 'test', 'testing',
   'edit', 'changes', 'change', 'commit', 'initial commit', 'first commit', 'bug', 'done', '.'
@@ -9,6 +10,13 @@ export function wrappedYear (now = new Date()) {
   return now.getUTCMonth() === 0 ? now.getUTCFullYear() - 1 : now.getUTCFullYear()
 }
 
+// Bagian tahun yang sudah lewat, supaya nilai di tengah tahun tidak otomatis merah.
+export function yearProgress (year, now = new Date()) {
+  const start = Date.UTC(year, 0, 1)
+  const end = Date.UTC(year + 1, 0, 1)
+  return Math.min(1, Math.max(1 / 12, (now.getTime() - start) / (end - start)))
+}
+
 export function normalizeMessage (message) {
   return String(message).split('\n')[0].trim().toLowerCase().replace(/\s+/g, ' ')
 }
@@ -17,6 +25,16 @@ export function normalizeMessage (message) {
 function localHour (isoDate) {
   const match = /T(\d{2}):/.exec(isoDate || '')
   return match ? Number(match[1]) : null
+}
+
+export function habits (commits) {
+  const hours = commits.map(c => localHour(c.date)).filter(h => h !== null)
+  return {
+    nightShare: hours.length ? hours.filter(h => h >= 22 || h < 5).length / hours.length : 0,
+    lazyShare: commits.length
+      ? commits.filter(c => LAZY_WORDS.has(normalizeMessage(c.message))).length / commits.length
+      : 0
+  }
 }
 
 function topMessage (commits) {
@@ -56,12 +74,7 @@ export function longestStreak (days) {
 }
 
 export function pickPersona ({ total, streak, commits }) {
-  const hours = commits.map(c => localHour(c.date)).filter(h => h !== null)
-  const nightShare = hours.length ? hours.filter(h => h >= 22 || h < 5).length / hours.length : 0
-  const lazyShare = commits.length
-    ? commits.filter(c => LAZY_WORDS.has(normalizeMessage(c.message))).length / commits.length
-    : 0
-
+  const { nightShare, lazyShare } = habits(commits)
   const enough = commits.length >= MIN_SAMPLE
 
   if (total < 50) return 'ghost'
@@ -72,7 +85,7 @@ export function pickPersona ({ total, streak, commits }) {
   return 'normal'
 }
 
-export function buildStats ({ username, year, total, days, repos, commits }) {
+export function buildStats ({ username, year, total, days, repos, commits, now = new Date() }) {
   const counts = days.map(d => d.count)
   const months = Array(12).fill(0)
   for (const { date, count } of days) months[Number(date.slice(5, 7)) - 1] += count
@@ -84,9 +97,11 @@ export function buildStats ({ username, year, total, days, repos, commits }) {
     streak,
     activeDays: counts.filter(n => n > 0).length,
     months,
+    elapsed: yearProgress(year, now),
     languages: topLanguages(repos),
     topMessage: topMessage(commits),
     sampledCommits: commits.length,
+    ...habits(commits),
     persona: pickPersona({ total, streak, commits })
   }
 }

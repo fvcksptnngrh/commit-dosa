@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { buildStats, longestStreak, pickPersona, wrappedYear } from '../shared/stats.js'
 import { fetchActivity } from '../server/utils/github.js'
 import { demoStats } from '../shared/demo.js'
+import { gradeList, verdict } from '../shared/grades.js'
 
 const commit = (message, hour = 14) => ({ message, date: `2026-05-01T${String(hour).padStart(2, '0')}:00:00+07:00` })
 
@@ -82,6 +83,30 @@ test('Januari merekap tahun sebelumnya', () => {
   assert.equal(wrappedYear(new Date('2026-12-26T00:00:00Z')), 2026)
 })
 
-test('data demo valid', () => {
-  assert.ok(demoStats(2026).total > 0)
+test('contoh rapor punya nilai merah dan hitam', () => {
+  const grades = gradeList(demoStats(2026))
+  assert.deepEqual(grades.map(g => g.score < 75), [true, true, false, true])
+  assert.equal(verdict(grades).stamp, 'Tinggal kelas')
+})
+
+const base = { total: 0, activeDays: 0, elapsed: 1, sampledCommits: 0, lazyShare: 0, nightShare: 0 }
+
+test('nilai diskalakan dengan bagian tahun yang sudah lewat', () => {
+  const [full] = gradeList({ ...base, total: 500 })
+  const [half] = gradeList({ ...base, total: 500, elapsed: 0.5 })
+  assert.equal(full.score, 71)
+  assert.equal(half.score, 100)
+})
+
+test('sampel terlalu sedikit tidak dinilai', () => {
+  const grades = gradeList({ ...base, sampledCommits: 9, lazyShare: 1 })
+  assert.deepEqual(grades.slice(2).map(g => g.score), [null, null])
+  assert.equal(verdict(grades).stamp, 'Tinggal kelas')
+})
+
+test('stempel mengikuti jumlah nilai merah', () => {
+  const stamp = scores => verdict(scores.map(score => ({ score }))).stamp
+  assert.equal(stamp([80, 90, 75, null]), 'Naik kelas')
+  assert.equal(stamp([40, 40, 80, 90]), 'Naik bersyarat')
+  assert.equal(stamp([40, 40, 40, 90]), 'Tinggal kelas')
 })
